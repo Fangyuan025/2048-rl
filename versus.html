@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2048 · You vs AI</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+  body {
+    font-family: 'Segoe UI', 'Arial', sans-serif;
+    background: #faf8ef;
+    display: flex;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px 12px 40px;
+  }
+  .container { text-align: center; max-width: 760px; width: 100%; }
+  h1 { font-size: 44px; color: #776e65; margin-bottom: 4px; }
+  .subtitle { color: #9e948a; font-size: 14px; margin-bottom: 18px; }
+
+  .arena {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .player {
+    background: transparent;
+  }
+  .player-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 10px;
+  }
+  .who {
+    font-size: 20px;
+    font-weight: bold;
+    color: #776e65;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .you .who { color: #5b8a3a; }
+  .ai .who { color: #c0563a; }
+  .pscore {
+    background: #bbada0;
+    color: white;
+    padding: 5px 16px;
+    border-radius: 6px;
+    text-align: center;
+    min-width: 92px;
+  }
+  .you .pscore { background: #6aaa3f; }
+  .ai .pscore { background: #d8693f; }
+  .pscore .label { font-size: 11px; opacity: 0.85; letter-spacing: 1px; }
+  .pscore .value { font-size: 22px; font-weight: bold; line-height: 1.1; }
+
+  .board-wrapper {
+    position: relative;
+    background: #bbada0;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .you .board-wrapper { box-shadow: 0 0 0 3px rgba(106,170,63,0.35); }
+  .ai .board-wrapper  { box-shadow: 0 0 0 3px rgba(216,105,63,0.30); }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .cell {
+    width: 70px; height: 70px;
+    border-radius: 6px;
+    background: rgba(238, 228, 218, 0.35);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold; font-size: 30px;
+    color: #776e65;
+    transition: background 0.08s ease;
+  }
+  .cell.pop { animation: pop 0.16s ease; }
+  @keyframes pop { 0%{transform:scale(0.6);} 60%{transform:scale(1.15);} 100%{transform:scale(1);} }
+
+  .v2{background:#eee4da;} .v4{background:#ede0c8;}
+  .v8{background:#f2b179;color:#f9f6f2;} .v16{background:#f59563;color:#f9f6f2;}
+  .v32{background:#f67c5f;color:#f9f6f2;} .v64{background:#f65e3b;color:#f9f6f2;}
+  .v128{background:#edcf72;color:#f9f6f2;font-size:26px;} .v256{background:#edcc61;color:#f9f6f2;font-size:26px;}
+  .v512{background:#edc850;color:#f9f6f2;font-size:26px;} .v1024{background:#edc53f;color:#f9f6f2;font-size:21px;}
+  .v2048{background:#edc22e;color:#f9f6f2;font-size:21px;} .vsuper{background:#3c3a32;color:#f9f6f2;font-size:18px;}
+
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(238,228,218,0.78);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; font-weight: bold; color: #776e65;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .overlay.show { opacity: 1; }
+
+  .result {
+    margin: 20px auto 6px;
+    font-size: 26px; font-weight: bold; color: #776e65;
+    min-height: 34px;
+  }
+  .status { color: #9e948a; font-size: 14px; min-height: 20px; margin-bottom: 14px; }
+
+  .controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    background: #8f7a66; color: white; border: none;
+    padding: 11px 26px; font-size: 16px; border-radius: 6px; cursor: pointer;
+    transition: background 0.2s; text-decoration: none; display: inline-block;
+  }
+  .btn:hover { background: #9f8b77; }
+  .btn.ghost { background: #bbada0; }
+  .hint { margin-top: 14px; color: #9e948a; font-size: 13px; line-height: 1.6; }
+
+  @media (max-width: 520px) {
+    h1 { font-size: 34px; }
+    .arena { gap: 16px; }
+    .cell { width: 62px; height: 62px; font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>2048 · You vs AI</h1>
+  <p class="subtitle">Same opening · you move, then the AI moves · highest final score wins</p>
+
+  <div class="arena">
+    <div class="player you" id="youPanel">
+      <div class="player-head">
+        <div class="who">🧑 You</div>
+        <div class="pscore"><div class="label">Score</div><div class="value" id="youScore">0</div></div>
+      </div>
+      <div class="board-wrapper">
+        <div class="board" id="youBoard"></div>
+        <div class="overlay" id="youOverlay">Over</div>
+      </div>
+    </div>
+
+    <div class="player ai" id="aiPanel">
+      <div class="player-head">
+        <div class="who">🤖 AI</div>
+        <div class="pscore"><div class="label">Score</div><div class="value" id="aiScore">0</div></div>
+      </div>
+      <div class="board-wrapper">
+        <div class="board" id="aiBoard"></div>
+        <div class="overlay" id="aiOverlay">Over</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result"></div>
+  <div class="status" id="status"></div>
+
+  <div class="controls">
+    <button class="btn" onclick="restart()">🔄 New game</button>
+    <a class="btn ghost" href="2048.html">← Back to solo</a>
+  </div>
+  <p class="hint">Use ⌨️ arrow keys or WASD to control your board (left); swipe on touch screens.<br>
+     Every time you make a valid move, the AI makes one move on its board.</p>
+</div>
+
+<script src="ai_weights.js" onerror="window.__aiWeightsMissing=true"></script>
+<script>
+const SIZE = 4;
+
+// ============ AI inference (reuses the trained N-tuple weights) ============
+let AI_DATA = null;
+function decodeWeights() {
+  const bin = atob(AI_WEIGHTS.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  AI_DATA = new Float32Array(bytes.buffer);
+}
+function aiReady() {
+  if (typeof window.AI_WEIGHTS === 'undefined') return false;
+  if (!AI_DATA) decodeWeights();
+  return true;
+}
+function aiValue(flat) {
+  const W = window.AI_WEIGHTS, data = AI_DATA, cap = W.symbols - 1;
+  let total = 0;
+  for (let si = 0; si < W.shapes.length; si++) {
+    const s = W.shapes[si], off = s.offset, pw = s.powers, L = s.length, vs = s.variants;
+    for (let vi = 0; vi < vs.length; vi++) {
+      const v = vs[vi]; let idx = 0;
+      for (let k = 0; k < L; k++) { let sym = flat[v[k]]; if (sym > cap) sym = cap; idx += sym * pw[k]; }
+      total += data[off + idx];
+    }
+  }
+  return total;
+}
+
+// ============ Pure: slide / simulate afterstate ============
+function slide(line) {
+  const arr = line.filter(v => v !== 0);
+  let reward = 0;
+  for (let i = 0; i < arr.length - 1; i++) {
+    if (arr[i] === arr[i + 1]) { arr[i] *= 2; reward += arr[i]; arr.splice(i + 1, 1); }
+  }
+  while (arr.length < SIZE) arr.push(0);
+  return { line: arr, reward };
+}
+function simulate(src, dir) {
+  const g = src.map(r => r.slice());
+  let reward = 0, moved = false;
+  if (dir === 'left' || dir === 'right') {
+    for (let r = 0; r < SIZE; r++) {
+      let row = g[r].slice();
+      if (dir === 'right') row.reverse();
+      const res = slide(row); reward += res.reward;
+      if (dir === 'right') res.line.reverse();
+      for (let c = 0; c < SIZE; c++) { if (g[r][c] !== res.line[c]) moved = true; g[r][c] = res.line[c]; }
+    }
+  } else {
+    for (let c = 0; c < SIZE; c++) {
+      let col = []; for (let r = 0; r < SIZE; r++) col.push(g[r][c]);
+      if (dir === 'down') col.reverse();
+      const res = slide(col); reward += res.reward;
+      if (dir === 'down') res.line.reverse();
+      for (let r = 0; r < SIZE; r++) { if (g[r][c] !== res.line[r]) moved = true; g[r][c] = res.line[r]; }
+    }
+  }
+  return { grid: g, reward, moved };
+}
+function gridToExpFlat(g) {
+  const f = new Array(16);
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+    const v = g[r][c]; f[r * SIZE + c] = v === 0 ? 0 : Math.round(Math.log2(v));
+  }
+  return f;
+}
+function aiBestDirection(g) {
+  let best = null, bestScore = -Infinity;
+  for (const d of ['up', 'down', 'left', 'right']) {
+    const sim = simulate(g, d);
+    if (!sim.moved) continue;
+    const s = sim.reward + aiValue(gridToExpFlat(sim.grid));
+    if (s > bestScore) { bestScore = s; best = d; }
+  }
+  return best;
+}
+
+// ============ Board ============
+function emptyGrid() { return Array.from({ length: SIZE }, () => Array(SIZE).fill(0)); }
+function addRandomTileTo(g) {
+  const empties = [];
+  for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (g[r][c] === 0) empties.push([r, c]);
+  if (!empties.length) return false;
+  const [r, c] = empties[Math.floor(Math.random() * empties.length)];
+  g[r][c] = Math.random() < 0.9 ? 2 : 4;
+  return true;
+}
+
+class Board {
+  constructor(boardSel, scoreSel, overlaySel) {
+    this.boardEl = document.getElementById(boardSel);
+    this.scoreEl = document.getElementById(scoreSel);
+    this.overlayEl = document.getElementById(overlaySel);
+    this.cells = [];
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const c = document.createElement('div');
+      c.className = 'cell';
+      this.boardEl.appendChild(c);
+      this.cells.push(c);
+    }
+    this.grid = emptyGrid();
+    this.prev = emptyGrid();
+    this.score = 0;
+    this.over = false;
+  }
+  setGrid(g) {
+    this.grid = g.map(r => r.slice());
+    this.prev = emptyGrid();
+    this.score = 0;
+    this.over = false;
+    this.overlayEl.classList.remove('show');
+    this.render();
+  }
+  hasMove() {
+    return ['up', 'down', 'left', 'right'].some(d => simulate(this.grid, d).moved);
+  }
+  // Apply one move: slide + spawn + render + update over state. Return whether it actually moved.
+  apply(dir) {
+    const sim = simulate(this.grid, dir);
+    if (!sim.moved) return false;
+    this.grid = sim.grid;
+    this.score += sim.reward;
+    addRandomTileTo(this.grid);
+    if (!this.hasMove()) { this.over = true; this.overlayEl.classList.add('show'); }
+    this.render();
+    return true;
+  }
+  maxTile() {
+    let m = 0;
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (this.grid[r][c] > m) m = this.grid[r][c];
+    return m;
+  }
+  render() {
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+      const v = this.grid[r][c], cell = this.cells[r * SIZE + c];
+      let cls = 'cell';
+      if (v !== 0) cls += ' ' + (v <= 2048 ? 'v' + v : 'vsuper');
+      cell.className = cls;
+      cell.textContent = v === 0 ? '' : v;
+      if (v !== 0 && v !== this.prev[r][c]) {   // newly spawned or just merged -> pop
+        cell.classList.remove('pop'); void cell.offsetWidth; cell.classList.add('pop');
+      }
+    }
+    this.prev = this.grid.map(r => r.slice());
+    this.scoreEl.textContent = this.score;
+  }
+}
+
+// ============ Versus flow ============
+let you, ai;
+let finished = false;
+let aiFinishing = false;
+
+function setStatus(msg) { document.getElementById('status').textContent = msg; }
+function setResult(msg) { document.getElementById('result').textContent = msg; }
+
+function restart() {
+  finished = false;
+  aiFinishing = false;
+  setResult('');
+  if (!aiReady()) {
+    if (location.protocol === 'file:') {
+      setStatus('Opening via file:// cannot load the weights (browser security). Double-click start.command, or run python3 -m http.server and open http://localhost:8000/versus.html');
+    } else {
+      setStatus('ai_weights.js not found: train first and run rl/export_web.py to export the weights.');
+    }
+  }
+  const opening = emptyGrid();
+  addRandomTileTo(opening);
+  addRandomTileTo(opening);
+  you.setGrid(opening);     // same opening (deep copy)
+  ai.setGrid(opening);
+  updateStatus();
+}
+
+function updateStatus() {
+  if (finished || aiFinishing) return;   // during auto-finish, keep the "AI finishing" message
+  let parts = [`You ${you.score} (max ${you.maxTile()})`, `AI ${ai.score} (max ${ai.maxTile()})`];
+  let note = '';
+  if (ai.over && !you.over) note = ' · AI is done, keep going!';
+  setStatus(parts.join('   |   ') + note);
+}
+
+function humanMove(dir) {
+  if (finished || you.over || aiFinishing) return;
+  const moved = you.apply(dir);
+  if (!moved) return;
+  // You made a valid move -> the AI makes one move (if it is not done yet)
+  if (aiReady() && !ai.over) {
+    const adir = aiBestDirection(ai.grid);
+    if (adir) ai.apply(adir); else { ai.over = true; ai.overlayEl.classList.add('show'); }
+  }
+  checkEnd();
+  updateStatus();
+}
+
+function checkEnd() {
+  if (finished || aiFinishing) return;
+  if (you.over && ai.over) { finish(); return; }
+  if (you.over && !ai.over) { aiFinishing = true; autoFinishAI(); }
+  // ai.over && !you.over: you keep playing, updateStatus already notes it
+}
+
+function autoFinishAI() {
+  setStatus(`You are done (${you.score}) · AI finishing its board...`);
+  const step = () => {
+    if (ai.over) { finish(); return; }
+    const dir = aiReady() ? aiBestDirection(ai.grid) : null;
+    if (!dir) { ai.over = true; ai.overlayEl.classList.add('show'); finish(); return; }
+    ai.apply(dir);
+    if (ai.over) { finish(); return; }
+    setTimeout(step, 70);
+  };
+  setTimeout(step, 350);
+}
+
+function finish() {
+  if (finished) return;
+  finished = true;
+  const y = you.score, a = ai.score;
+  if (y > a) setResult(`🎉 You win!   ${y} : ${a}`);
+  else if (a > y) setResult(`🤖 AI wins   ${a} : ${y}`);
+  else setResult(`🤝 Tie   ${y} : ${a}`);
+  setStatus(`Your max ${you.maxTile()}   |   AI max ${ai.maxTile()}`);
+}
+
+// ============ Input ============
+document.addEventListener('keydown', (e) => {
+  const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
+                a: 'left', d: 'right', w: 'up', s: 'down' };
+  if (map[e.key]) { e.preventDefault(); humanMove(map[e.key]); }
+});
+
+let tsx, tsy;
+const youWrap = document.querySelector('.you .board-wrapper');
+youWrap.addEventListener('touchstart', (e) => { tsx = e.touches[0].clientX; tsy = e.touches[0].clientY; }, { passive: true });
+youWrap.addEventListener('touchend', (e) => {
+  if (tsx == null) return;
+  const dx = e.changedTouches[0].clientX - tsx, dy = e.changedTouches[0].clientY - tsy;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  humanMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  tsx = tsy = null;
+});
+
+// ============ Start ============
+you = new Board('youBoard', 'youScore', 'youOverlay');
+ai = new Board('aiBoard', 'aiScore', 'aiOverlay');
+restart();
+</script>
+</body>
+</html>

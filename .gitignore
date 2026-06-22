@@ -1,0 +1,19 @@
+# Runtime logs
+*.log
+rl/*.log
+
+# Transient training-done report (the data lives in README)
+TRAINING_DONE.txt
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Export temp files
+*.tmp
+
+# Editor / tooling config (local preview only)
+.claude/
+
+# macOS
+.DS_Store
